@@ -17,11 +17,11 @@ struct Theme {
 static const Theme THEMES[] = {
     {
         RGB565(0x2d, 0x2a, 0x2a),  // bg: #2d2a2a
-        RGB565(0xb1, 0xbc, 0xa9),  // fg: #b1bca9
+        RGB565(0xac, 0xbc, 0xa0),  // fg: #acbca0
         RGB565(0x6a, 0x71, 0x65),  // dim: #6a7165
     },
     {
-        RGB565(0xb1, 0xbc, 0xa9),  // bg: #b1bca9
+        RGB565(0xac, 0xbc, 0xa0),  // bg: #acbca0
         RGB565(0x2d, 0x2a, 0x2a),  // fg: #2d2a2a
         RGB565(0x6a, 0x71, 0x65),  // dim: #6a7165
     },
@@ -200,8 +200,8 @@ static void draw_ev_scale(const MeterState& s, const Theme& t) {
     float evMin = 6.0f;
     float evMax = 18.0f;
     float evRange = evMax - evMin;
-    int majorH = 8;
-    int minorH = 4;
+    int majorH = 6;
+    int minorH = 3;
 
     canvas.setFont(&fonts::Font0);
     canvas.setTextSize(1);
