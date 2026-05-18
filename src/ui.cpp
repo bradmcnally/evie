@@ -12,25 +12,18 @@ struct Theme {
     uint16_t bg;
     uint16_t fg;
     uint16_t dim;
-    uint16_t darkGreen;
 };
 
-static const uint16_t DARK_GREEN = RGB565(0x2d, 0x2a, 0x2a);
-
 static const Theme THEMES[] = {
-    // THEME_DARK: dark green bg, light green text, dim secondary
     {
         RGB565(0x2d, 0x2a, 0x2a),  // bg: #2d2a2a
         RGB565(0xb1, 0xbc, 0xa9),  // fg: #b1bca9
         RGB565(0x6a, 0x71, 0x65),  // dim: #6a7165
-        DARK_GREEN,
     },
-    // THEME_LIGHT: light green bg, dark green text, dim secondary
     {
         RGB565(0xb1, 0xbc, 0xa9),  // bg: #b1bca9
         RGB565(0x2d, 0x2a, 0x2a),  // fg: #2d2a2a
         RGB565(0x6a, 0x71, 0x65),  // dim: #6a7165
-        DARK_GREEN,
     },
 };
 
@@ -160,13 +153,17 @@ static void draw_left_column(const MeterState& s, const Theme& t) {
 
 static int measure_large_string(const char* str) {
     int w = 0;
+    bool first = true;
     while (*str) {
-        if (*str == ' ') { w += 10; str++; continue; }
+        if (*str == ' ') { w += 10; first = false; str++; continue; }
         const GlyphDef* g = get_glyph(*str);
-        if (g) w += g->width * 2 + 4;
+        if (g) {
+            if (!first) w += 4;
+            w += g->width * 2;
+            first = false;
+        }
         str++;
     }
-    if (w > 0) w -= 4; // remove trailing spacing
     return w;
 }
 
@@ -198,19 +195,20 @@ static void draw_ev_scale(const MeterState& s, const Theme& t) {
     if (!s.evScaleVisible) return;
 
     int bottom = SCREEN_H - 1;
-    int xStart = 30;
-    int xEnd = SCREEN_W - 30;
-    float evRange = 16.0f - 8.0f; // EV 8 to 16
+    int xStart = 20;
+    int xEnd = SCREEN_W - 20;
+    float evMin = 6.0f;
+    float evMax = 18.0f;
+    float evRange = evMax - evMin;
     int majorH = 8;
     int minorH = 4;
 
-    // Major ticks at EV 8, 10, 12, 14, 16
     canvas.setFont(&fonts::Font0);
     canvas.setTextSize(1);
     canvas.setTextColor(t.dim);
 
-    for (int ev = 8; ev <= 16; ev += 2) {
-        int x = xStart + (int)(((float)(ev - 8) / evRange) * (xEnd - xStart));
+    for (int ev = 6; ev <= 18; ev += 2) {
+        int x = xStart + (int)(((float)(ev - (int)evMin) / evRange) * (xEnd - xStart));
         canvas.drawLine(x, bottom - majorH, x, bottom, t.dim);
         char label[4];
         snprintf(label, sizeof(label), "%d", ev);
@@ -219,45 +217,21 @@ static void draw_ev_scale(const MeterState& s, const Theme& t) {
         canvas.print(label);
     }
 
-    // Minor ticks (2 per major interval, splitting each 2-EV span into thirds)
-    for (int major = 8; major < 16; major += 2) {
+    for (int major = 6; major < 18; major += 2) {
         for (int i = 1; i <= 2; i++) {
             float ev = major + i * (2.0f / 3.0f);
-            int x = xStart + (int)(((ev - 8.0f) / evRange) * (xEnd - xStart));
+            int x = xStart + (int)(((ev - evMin) / evRange) * (xEnd - xStart));
             canvas.drawLine(x, bottom - minorH, x, bottom, t.dim);
         }
     }
 
-    // Current EV marker
-    if (!std::isnan(s.currentEV) && s.currentEV >= 8.0f && s.currentEV <= 16.0f) {
-        int x = xStart + (int)(((s.currentEV - 8.0f) / evRange) * (xEnd - xStart));
+    if (!std::isnan(s.currentEV) && s.currentEV >= evMin && s.currentEV <= evMax) {
+        int x = xStart + (int)(((s.currentEV - evMin) / evRange) * (xEnd - xStart));
         int markerTop = bottom - majorH - 6;
         canvas.fillTriangle(x - 3, markerTop, x + 3, markerTop, x, markerTop + 4, t.fg);
     }
 }
 
-
-static void draw_corners() {
-    uint16_t black = 0x0000;
-    // Top-left
-    canvas.drawPixel(0, 0, black); canvas.drawPixel(1, 0, black); canvas.drawPixel(2, 0, black);
-    canvas.drawPixel(0, 1, black); canvas.drawPixel(1, 1, black);
-    canvas.drawPixel(0, 2, black);
-    // Top-right
-    int r = SCREEN_W - 1;
-    canvas.drawPixel(r, 0, black); canvas.drawPixel(r-1, 0, black); canvas.drawPixel(r-2, 0, black);
-    canvas.drawPixel(r, 1, black); canvas.drawPixel(r-1, 1, black);
-    canvas.drawPixel(r, 2, black);
-    // Bottom-left
-    int b = SCREEN_H - 1;
-    canvas.drawPixel(0, b, black); canvas.drawPixel(1, b, black); canvas.drawPixel(2, b, black);
-    canvas.drawPixel(0, b-1, black); canvas.drawPixel(1, b-1, black);
-    canvas.drawPixel(0, b-2, black);
-    // Bottom-right
-    canvas.drawPixel(r, b, black); canvas.drawPixel(r-1, b, black); canvas.drawPixel(r-2, b, black);
-    canvas.drawPixel(r, b-1, black); canvas.drawPixel(r-1, b-1, black);
-    canvas.drawPixel(r, b-2, black);
-}
 
 void ui_render(const MeterState& state) {
     const Theme& t = THEMES[state.theme];
@@ -267,6 +241,5 @@ void ui_render(const MeterState& state) {
     draw_left_column(state, t);
     draw_result(state, t);
     draw_ev_scale(state, t);
-    draw_corners();
     canvas.pushSprite(0, 0);
 }

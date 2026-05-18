@@ -1,6 +1,5 @@
 #include "input.h"
 #include "config.h"
-#include "state.h"
 #include <M5Cardputer.h>
 
 static const uint32_t KEY_REPEAT_INITIAL = 400;
@@ -20,6 +19,7 @@ static uint32_t lastRepeatUp = 0;
 static uint32_t lastRepeatDown = 0;
 static uint32_t iPressedAt = 0;
 static bool iWasHeld = false;
+static bool iHoldFired = false;
 
 static bool upHeld = false;
 static bool downHeld = false;
@@ -32,11 +32,10 @@ void input_init() {
 #endif
 }
 
-InputEvent input_poll(MeterState& state) {
+InputEvent input_poll() {
     uint32_t now = millis();
 
 #if ENABLE_GPIO0_BUTTON
-    // GPIO0 button with debounce
     bool g0Raw = (digitalRead(0) == LOW);
     if (g0Raw != g0LastRaw) {
         g0LastChange = now;
@@ -45,27 +44,21 @@ InputEvent input_poll(MeterState& state) {
     if ((now - g0LastChange) > G0_DEBOUNCE) {
         if (g0Raw != g0State) {
             g0State = g0Raw;
-            if (g0State) {
-                state.metering = true;
-                return INPUT_METER_START;
-            } else {
-                state.metering = false;
-                return INPUT_METER_STOP;
-            }
+            if (g0State) return INPUT_METER_START;
+            else return INPUT_METER_STOP;
         }
     }
 #endif
 
-    // Always read current keyboard state for held-key detection
     Keyboard_Class::KeysState keys = M5Cardputer.Keyboard.keysState();
 
-    // Check for key repeat on held up/down
-    if (upHeld && (now - upHeldSince > KEY_REPEAT_INITIAL) &&
+    // Key repeat on held up/down
+    if (upHeld && !iHeld && (now - upHeldSince > KEY_REPEAT_INITIAL) &&
         (now - lastRepeatUp > KEY_REPEAT_INTERVAL)) {
         lastRepeatUp = now;
         return INPUT_UP;
     }
-    if (downHeld && (now - downHeldSince > KEY_REPEAT_INITIAL) &&
+    if (downHeld && !iHeld && (now - downHeldSince > KEY_REPEAT_INITIAL) &&
         (now - lastRepeatDown > KEY_REPEAT_INTERVAL)) {
         lastRepeatDown = now;
         return INPUT_DOWN;
@@ -75,17 +68,14 @@ InputEvent input_poll(MeterState& state) {
     bool curEnter = keys.enter;
     if (!curEnter && enterHeld) {
         enterHeld = false;
-        state.metering = false;
         return INPUT_METER_STOP;
     }
 
-    // Only process new key presses
     if (!M5Cardputer.Keyboard.isChange()) {
         return INPUT_NONE;
     }
 
     if (M5Cardputer.Keyboard.isPressed()) {
-        // Detect current keys
         bool curUp = false, curDown = false, curI = false;
 
         for (auto c : keys.word) {
@@ -97,7 +87,6 @@ InputEvent input_poll(MeterState& state) {
         // Enter key = meter trigger
         if (curEnter && !enterHeld) {
             enterHeld = true;
-            state.metering = true;
             return INPUT_METER_START;
         }
 
@@ -106,26 +95,28 @@ InputEvent input_poll(MeterState& state) {
             iHeld = true;
             iPressedAt = now;
             iWasHeld = false;
+            iHoldFired = false;
         }
         if (curI && iHeld && (now - iPressedAt) > I_HOLD_THRESHOLD) {
-            if (!state.iHeld) {
-                state.iHeld = true;
-                state.dirty = true;
+            if (!iHoldFired) {
+                iHoldFired = true;
+                iWasHeld = true;
+                return INPUT_I_HOLD_START;
             }
             iWasHeld = true;
             if (curUp && !upHeld) {
-                state_adjust_iso(state, 1);
-                return INPUT_NONE;
+                upHeld = true;
+                return INPUT_ISO_UP;
             }
             if (curDown && !downHeld) {
-                state_adjust_iso(state, -1);
-                return INPUT_NONE;
+                downHeld = true;
+                return INPUT_ISO_DOWN;
             }
             return INPUT_NONE;
         }
 
         // Up key
-        if (curUp && !upHeld && !state.iHeld) {
+        if (curUp && !upHeld && !iHeld) {
             upHeld = true;
             upHeldSince = now;
             lastRepeatUp = now;
@@ -133,7 +124,7 @@ InputEvent input_poll(MeterState& state) {
         }
 
         // Down key
-        if (curDown && !downHeld && !state.iHeld) {
+        if (curDown && !downHeld && !iHeld) {
             downHeld = true;
             downHeldSince = now;
             lastRepeatDown = now;
@@ -148,10 +139,8 @@ InputEvent input_poll(MeterState& state) {
             if (c == 'y' || c == 'Y') return INPUT_SCREENSHOT;
         }
 
-        // ALT for theme toggle
         if (keys.alt) return INPUT_TOGGLE_THEME;
     } else {
-        // Key released — update held states
         bool curUp = false, curDown = false, curI = false;
         for (auto c : keys.word) {
             if (c == ';') curUp = true;
@@ -164,10 +153,9 @@ InputEvent input_poll(MeterState& state) {
 
         if (!curI && iHeld) {
             iHeld = false;
-            if (state.iHeld) {
-                state.iHeld = false;
-                state.dirty = true;
-            } else if (!iWasHeld) {
+            if (iWasHeld) {
+                return INPUT_I_HOLD_END;
+            } else {
                 return INPUT_ISO_TAP;
             }
         }

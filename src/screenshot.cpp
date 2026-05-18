@@ -32,47 +32,18 @@ bool takeScreenshot() {
     const int displayWidth = 240;
     const int displayHeight = 135;
 
+    bool success = false;
     uint8_t* pngBuffer = (uint8_t*)malloc(PNG_BUFFER_SIZE);
-    if (!pngBuffer) return false;
-
     uint8_t* lineBuffer = (uint8_t*)malloc(displayWidth * 4);
-    if (!lineBuffer) {
-        free(pngBuffer);
-        return false;
-    }
-
     uint16_t* displayLine = (uint16_t*)malloc(displayWidth * 2);
-    if (!displayLine) {
-        free(lineBuffer);
-        free(pngBuffer);
-        return false;
-    }
-
     PNGENC* png = new PNGENC();
-    if (!png) {
-        free(displayLine);
-        free(lineBuffer);
-        free(pngBuffer);
-        return false;
-    }
 
-    int rc = png->open(pngBuffer, PNG_BUFFER_SIZE);
-    if (rc != PNG_SUCCESS) {
-        delete png;
-        free(displayLine);
-        free(lineBuffer);
-        free(pngBuffer);
-        return false;
-    }
+    if (!pngBuffer || !lineBuffer || !displayLine || !png) goto cleanup;
 
-    rc = png->encodeBegin(displayWidth, displayHeight, PNG_PIXEL_TRUECOLOR_ALPHA, 32, NULL, 3);
-    if (rc != PNG_SUCCESS) {
+    if (png->open(pngBuffer, PNG_BUFFER_SIZE) != PNG_SUCCESS) goto cleanup;
+    if (png->encodeBegin(displayWidth, displayHeight, PNG_PIXEL_TRUECOLOR_ALPHA, 32, NULL, 3) != PNG_SUCCESS) {
         png->close();
-        delete png;
-        free(displayLine);
-        free(lineBuffer);
-        free(pngBuffer);
-        return false;
+        goto cleanup;
     }
 
     for (int y = 0; y < displayHeight; y++) {
@@ -95,55 +66,44 @@ bool takeScreenshot() {
             lineBuffer[x * 4 + 3] = 255;
         }
 
-        rc = png->addLine(lineBuffer);
-        if (rc != PNG_SUCCESS) {
+        if (png->addLine(lineBuffer) != PNG_SUCCESS) {
             png->close();
-            delete png;
-            free(displayLine);
-            free(lineBuffer);
-            free(pngBuffer);
-            return false;
+            goto cleanup;
         }
     }
 
-    int pngSize = png->close();
+    {
+        int pngSize = png->close();
+        if (pngSize <= 0) goto cleanup;
+
+        if (!SD.exists("/meter/screenshots")) {
+            SD.mkdir("/meter");
+            SD.mkdir("/meter/screenshots");
+        }
+
+        int num = 0;
+        char filename[48];
+        do {
+            snprintf(filename, sizeof(filename), "/meter/screenshots/screenshot_%04d.png", num);
+            num++;
+        } while (SD.exists(filename) && num < 10000);
+
+        if (num >= 10000) goto cleanup;
+
+        File file = SD.open(filename, FILE_WRITE);
+        if (!file) goto cleanup;
+
+        size_t written = file.write(pngBuffer, pngSize);
+        file.close();
+        success = (written == (size_t)pngSize);
+    }
+
+cleanup:
     delete png;
     free(displayLine);
     free(lineBuffer);
-
-    if (pngSize <= 0) {
-        free(pngBuffer);
-        return false;
-    }
-
-    if (!SD.exists("/meter/screenshots")) {
-        SD.mkdir("/meter");
-        SD.mkdir("/meter/screenshots");
-    }
-
-    int num = 0;
-    char filename[48];
-    do {
-        snprintf(filename, sizeof(filename), "/meter/screenshots/screenshot_%04d.png", num);
-        num++;
-    } while (SD.exists(filename) && num < 10000);
-
-    if (num >= 10000) {
-        free(pngBuffer);
-        return false;
-    }
-
-    File file = SD.open(filename, FILE_WRITE);
-    if (!file) {
-        free(pngBuffer);
-        return false;
-    }
-
-    size_t written = file.write(pngBuffer, pngSize);
-    file.close();
     free(pngBuffer);
-
-    return written == (size_t)pngSize;
+    return success;
 }
 
 #endif // ENABLE_SCREENSHOTS

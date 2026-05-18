@@ -2,11 +2,14 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
-
-static const float K = 12.5f; // incident meter calibration constant
+#include <esp_random.h>
 
 static float simulated_ev = 12.0f;
 static float drift_velocity = 0.0f;
+
+void exposure_init() {
+    srand(esp_random());
+}
 
 float sensor_read_ev() {
     // Random walk with mean reversion toward EV 12
@@ -55,27 +58,18 @@ void recalculate_exposure(MeterState& s) {
     float ev = s.currentEV;
     uint16_t iso = ISO_STOPS[s.isoIndex];
 
+    // N^2 / t = 2^(EV + log2(ISO/100))
+    float ev_at_iso = ev + log2f((float)iso / 100.0f);
+
     if (s.mode == MODE_SHUTTER) {
-        // User sets shutter, compute aperture
         float shutter_sec = SHUTTER_SPEEDS[s.shutterIndex];
-        // N^2 / t = L * S / K  where L = 2^EV (for incident)
-        // N = sqrt(t * 2^EV * S / K)  -- wait, standard formula:
-        // EV = log2(N^2 / t) at ISO 100
-        // Adjusted for ISO: EV_100 = EV_s + log2(S/100)
-        // N^2 / t = 2^(EV + log2(ISO/100))
-        // N = sqrt(t * 2^(EV + log2(ISO/100)))
-        float ev_at_iso = ev + log2f((float)iso / 100.0f);
-        float n_squared = shutter_sec * powf(2.0f, ev_at_iso);
-        float n = sqrtf(n_squared);
+        float n = sqrtf(shutter_sec * powf(2.0f, ev_at_iso));
         int idx = find_nearest_aperture(n);
         if (idx < 0) idx = 0;
         if (idx >= APERTURE_COUNT) idx = APERTURE_COUNT - 1;
         s.computedApertureIndex = idx;
     } else {
-        // User sets aperture, compute shutter
         float aperture = APERTURE_VALUES[s.apertureIndex];
-        float ev_at_iso = ev + log2f((float)iso / 100.0f);
-        // t = N^2 / 2^EV_at_iso
         float t = (aperture * aperture) / powf(2.0f, ev_at_iso);
         int idx = find_nearest_shutter(t);
         if (idx < 0) idx = 0;

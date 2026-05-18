@@ -18,6 +18,7 @@ void setup() {
 
     persist_init();
     persist_load(state);
+    exposure_init();
     input_init();
     glyphs_init();
     ui_init();
@@ -31,11 +32,11 @@ void setup() {
 void loop() {
     M5Cardputer.update();
 
-    InputEvent event = input_poll(state);
+    InputEvent event = input_poll();
 
     switch (event) {
         case INPUT_UP:
-            state_adjust_user_param(state, -1); // up = faster shutter / wider aperture
+            state_adjust_user_param(state, -1);
             break;
         case INPUT_DOWN:
             state_adjust_user_param(state, 1);
@@ -49,12 +50,27 @@ void loop() {
         case INPUT_ISO_TAP:
             state_cycle_iso(state);
             break;
+        case INPUT_ISO_UP:
+            state_adjust_iso(state, 1);
+            break;
+        case INPUT_ISO_DOWN:
+            state_adjust_iso(state, -1);
+            break;
         case INPUT_METER_START:
+            state.metering = true;
             state.currentEV = sensor_read_ev();
             recalculate_exposure(state);
             break;
         case INPUT_METER_STOP:
-            // Reading is locked on release
+            state.metering = false;
+            break;
+        case INPUT_I_HOLD_START:
+            state.iHeld = true;
+            state.dirty = true;
+            break;
+        case INPUT_I_HOLD_END:
+            state.iHeld = false;
+            state.dirty = true;
             break;
         case INPUT_TOGGLE_THEME:
             state_toggle_theme(state);
@@ -72,20 +88,16 @@ void loop() {
             break;
     }
 
-    // Continuous metering while GPIO0 held
     if (state.metering) {
         state.currentEV = sensor_read_ev();
         recalculate_exposure(state);
     }
 
-    // Persist settings when they change
-    persist_save(state);
-
-    // Only redraw when state changed
     if (state.dirty) {
+        persist_save(state);
         ui_render(state);
         state.dirty = false;
     }
 
-    delay(16); // ~60fps cap
+    delay(16);
 }

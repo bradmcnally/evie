@@ -51,17 +51,21 @@ static int descender_offset(char c) {
 
 void draw_large_glyph_string(M5Canvas& canvas, int x, int y, const char* str, uint16_t color) {
     int cx = x;
+    bool first = true;
     while (*str) {
         if (*str == ' ') {
             cx += 10;
+            first = false;
             str++;
             continue;
         }
         const GlyphDef* g = get_glyph(*str);
         if (g) {
+            if (!first) cx += 4;
             int yOff = (GLYPH_HEIGHT - g->height) + descender_offset(*str);
             draw_glyph(canvas, cx, y + yOff * 2, g, color, 2);
-            cx += g->width * 2 + 4;
+            cx += g->width * 2;
+            first = false;
         }
         str++;
     }
