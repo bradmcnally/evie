@@ -6,8 +6,8 @@ enum PriorityMode : uint8_t { MODE_SHUTTER = 0, MODE_APERTURE = 1 };
 enum ThemeMode : uint8_t { THEME_DARK = 0, THEME_LIGHT = 1 };
 
 static const uint8_t ISO_COUNT = 8;
-static const uint8_t SHUTTER_COUNT = 11;
-static const uint8_t APERTURE_COUNT = 9;
+static const uint8_t SHUTTER_COUNT = 21;
+static const uint8_t APERTURE_COUNT = 17;
 
 extern const uint16_t ISO_STOPS[];
 extern const float SHUTTER_SPEEDS[];
@@ -30,15 +30,16 @@ struct MeterState {
     bool evScaleVisible = false;
 
     uint8_t isoIndex = 4;       // ISO 400
-    uint8_t shutterIndex = 2;   // 1/250
-    uint8_t apertureIndex = 4;  // f/5.6
+    uint8_t shutterIndex = 4;   // 1/250
+    uint8_t apertureIndex = 8;  // f/5.6
 
     float currentEV = NAN;
     bool metering = false;
     bool hasReading = false;
+    bool sensorError = false;
 
-    uint8_t computedShutterIndex = 2;
-    uint8_t computedApertureIndex = 4;
+    uint8_t computedShutterIndex = 4;
+    uint8_t computedApertureIndex = 8;
 
     bool dirty = true;
     bool iHeld = false;

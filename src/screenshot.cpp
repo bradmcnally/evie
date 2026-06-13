@@ -76,15 +76,15 @@ bool takeScreenshot() {
         int pngSize = png->close();
         if (pngSize <= 0) goto cleanup;
 
-        if (!SD.exists("/meter/screenshots")) {
-            SD.mkdir("/meter");
-            SD.mkdir("/meter/screenshots");
+        if (!SD.exists("/evie/screenshots")) {
+            SD.mkdir("/evie");
+            SD.mkdir("/evie/screenshots");
         }
 
         int num = 0;
         char filename[48];
         do {
-            snprintf(filename, sizeof(filename), "/meter/screenshots/screenshot_%04d.png", num);
+            snprintf(filename, sizeof(filename), "/evie/screenshots/screenshot_%04d.png", num);
             num++;
         } while (SD.exists(filename) && num < 10000);
 

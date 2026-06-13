@@ -114,6 +114,19 @@ static const uint8_t GLYPH_UPDOWN_DATA[] PROGMEM = {
   0x18, 0x3c, 0x66, 0xc3, 0x00, 0x00, 0x00, 0x00, 0xc3, 0x66, 0x3c, 0x18,
 };
 
+// Glyph 'e' (9x14)
+static const uint8_t GLYPH_e_DATA[] PROGMEM = {
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x3e, 0x00, 0x7f, 0x00,
+  0xe3, 0x80, 0xc1, 0x80, 0xff, 0x80, 0xff, 0x80, 0xc0, 0x00, 0xe3, 0x80,
+  0x7f, 0x00, 0x3e, 0x00,
+};
+
+// Glyph 'r' (6x14)
+static const uint8_t GLYPH_r_DATA[] PROGMEM = {
+  0x00, 0x00, 0x00, 0x00, 0xdc, 0xfc, 0xe0, 0xc0, 0xc0, 0xc0, 0xc0, 0xc0,
+  0xc0, 0xc0,
+};
+
 // Glyph 'g' (9x14) — has descender, draw with +4px y-offset at 1x
 static const uint8_t GLYPH_g_DATA[] PROGMEM = {
   0x3d, 0x80, 0x7f, 0x80, 0xe3, 0x80, 0xc1, 0x80, 0xc1, 0x80, 0xc1, 0x80,
@@ -149,6 +162,8 @@ static const GlyphDef GLYPH_TABLE[] PROGMEM = {
     { GLYPH_O_DATA, 12, 14 },  // O
     { GLYPH_UPDOWN_DATA, 8, 12 },  // UPDOWN
     { GLYPH_g_DATA, 9, 14 },  // g
+    { GLYPH_e_DATA, 9, 14 },  // e
+    { GLYPH_r_DATA, 6, 14 },  // r
 };
 
 static inline const GlyphDef* get_glyph(char c) {
@@ -162,6 +177,8 @@ static inline const GlyphDef* get_glyph(char c) {
         case 'O': return &GLYPH_TABLE[15];
         case '^': return &GLYPH_TABLE[16];
         case 'g': return &GLYPH_TABLE[17];
+        case 'e': return &GLYPH_TABLE[18];
+        case 'r': return &GLYPH_TABLE[19];
         default: return nullptr;
     }
 }

@@ -1,7 +1,51 @@
 #include "exposure.h"
+#include "config.h"
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+
+#if USE_REAL_SENSOR
+
+#include <Wire.h>
+#include <M5Cardputer.h>
+
+static const uint8_t BH1750_ADDR = 0x23;
+
+void exposure_init() {
+    M5.Ex_I2C.begin();
+    Wire.begin(1, 2, 400000);
+    delay(50);
+
+    Wire.beginTransmission(BH1750_ADDR);
+    Wire.write(0x01);
+    Wire.endTransmission();
+    delay(10);
+    Wire.beginTransmission(BH1750_ADDR);
+    Wire.write(0x10);
+    Wire.endTransmission();
+    delay(180);
+}
+
+float sensor_read_ev() {
+    uint8_t n = Wire.requestFrom(BH1750_ADDR, (uint8_t)2);
+    if (n < 2) return NAN;
+
+    uint8_t high = Wire.read();
+    uint8_t low = Wire.read();
+    float lux = (float)((high << 8) | low) / 1.2f;
+
+    if (lux <= 0.0f) return NAN;
+
+    float ev = log2f(lux / 2.5f) + 3.0f;
+    if (ev < 0.0f) ev = 0.0f;
+    if (ev > 18.0f) ev = 18.0f;
+
+    float thirds = roundf(ev * 3.0f) / 3.0f;
+    return thirds;
+}
+
+#else
+
 #include <esp_random.h>
 
 static float simulated_ev = 12.0f;
@@ -12,19 +56,19 @@ void exposure_init() {
 }
 
 float sensor_read_ev() {
-    // Random walk with mean reversion toward EV 12
     drift_velocity += ((float)(rand() % 100 - 50) / 500.0f);
     drift_velocity += (12.0f - simulated_ev) * 0.01f;
-    drift_velocity *= 0.9f; // damping
+    drift_velocity *= 0.9f;
 
     simulated_ev += drift_velocity;
     if (simulated_ev < 6.0f) simulated_ev = 6.0f;
     if (simulated_ev > 18.0f) simulated_ev = 18.0f;
 
-    // Quantize to 1/3 stop
     float thirds = roundf(simulated_ev * 3.0f) / 3.0f;
     return thirds;
 }
+
+#endif
 
 int find_nearest_shutter(float speed_sec) {
     int best = 0;

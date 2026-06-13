@@ -1,5 +1,7 @@
 .claude/
 .pio/
+.vscode/
 spec/
 tools/
 assets/
+memory/

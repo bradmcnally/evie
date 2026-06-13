@@ -22,6 +22,8 @@ void setup() {
     input_init();
     glyphs_init();
     ui_init();
+    ui_splash();
+    delay(2500);
 
     state.currentEV = NAN;
     state.hasReading = false;
@@ -59,7 +61,13 @@ void loop() {
         case INPUT_METER_START:
             state.metering = true;
             state.currentEV = sensor_read_ev();
-            recalculate_exposure(state);
+            if (std::isnan(state.currentEV)) {
+                state.sensorError = true;
+                state.dirty = true;
+            } else {
+                state.sensorError = false;
+                recalculate_exposure(state);
+            }
             break;
         case INPUT_METER_STOP:
             state.metering = false;
@@ -90,7 +98,13 @@ void loop() {
 
     if (state.metering) {
         state.currentEV = sensor_read_ev();
-        recalculate_exposure(state);
+        if (std::isnan(state.currentEV)) {
+            state.sensorError = true;
+            state.dirty = true;
+        } else {
+            state.sensorError = false;
+            recalculate_exposure(state);
+        }
     }
 
     if (state.dirty) {

@@ -48,6 +48,34 @@ void ui_init() {
     canvas.createSprite(SCREEN_W, SCREEN_H);
 }
 
+void ui_splash() {
+    const Theme& t = THEMES[0];
+    canvas.fillSprite(t.bg);
+
+    // "Evie" centered
+    canvas.setFont(&fonts::Font0);
+    canvas.setTextSize(3);
+    canvas.setTextColor(t.fg);
+    const char* logo = "Evie";
+    int logoW = strlen(logo) * 6 * 3;
+    canvas.setCursor((SCREEN_W - logoW) / 2, (SCREEN_H - 24) / 2);
+    canvas.print(logo);
+
+    // Version in lower-left
+    canvas.setTextSize(1);
+    canvas.setTextColor(t.dim);
+    canvas.setCursor(4, SCREEN_H - 10);
+    canvas.print("v0.1");
+
+    // "beepbot" in lower-right
+    const char* maker = "beepbot";
+    int makerW = strlen(maker) * 6;
+    canvas.setCursor(SCREEN_W - makerW - 4, SCREEN_H - 10);
+    canvas.print(maker);
+
+    canvas.pushSprite(0, 0);
+}
+
 static void draw_topbar(const MeterState& s, const Theme& t) {
     int tx = MODE_X;
     int ty = TOPBAR_Y;
@@ -169,7 +197,9 @@ static int measure_large_string(const char* str) {
 
 static void draw_result(const MeterState& s, const Theme& t) {
     char resultBuf[16];
-    if (!s.hasReading) {
+    if (s.sensorError) {
+        snprintf(resultBuf, sizeof(resultBuf), "err");
+    } else if (!s.hasReading) {
         snprintf(resultBuf, sizeof(resultBuf), "g0");
     } else if (s.mode == MODE_SHUTTER) {
         snprintf(resultBuf, sizeof(resultBuf), "f/%s", APERTURE_LABELS[s.computedApertureIndex]);
@@ -180,11 +210,9 @@ static void draw_result(const MeterState& s, const Theme& t) {
     int textWidth = measure_large_string(resultBuf);
     int areaWidth = SCREEN_W - 16 - RESULT_X;
     int x;
-    if (!s.hasReading || s.mode == MODE_SHUTTER) {
-        // Center aperture result and placeholder
+    if (s.sensorError || !s.hasReading || s.mode == MODE_SHUTTER) {
         x = RESULT_X + (areaWidth - textWidth) / 2;
     } else {
-        // Right-align shutter result
         x = SCREEN_W - 16 - textWidth;
         if (x < RESULT_X) x = RESULT_X;
     }

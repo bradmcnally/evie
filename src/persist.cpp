@@ -8,7 +8,7 @@ static uint8_t lastSavedTheme = 0xFF;
 static uint8_t lastSavedEvScale = 0xFF;
 
 void persist_init() {
-    prefs.begin("meter", false);
+    prefs.begin("evie", false);
 }
 
 void persist_load(MeterState& s) {
