@@ -1,5 +1,7 @@
 Evie is an incident light meter for film photography.
 
+![Light](img/meterlight.png)![Dark](img/meterdark.png)
+
 ## Hardware
 
 - M5Stack Cardputer
